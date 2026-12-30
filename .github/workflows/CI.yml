@@ -59,13 +59,11 @@ jobs:
   #   uses: ./.github/workflows/run_system_tests.yml
   #   needs: [build, run_unit_tests]
 
-  upload_event_file:
-    name: Upload event file
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Upload event file
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: event_file
-          path: ${{ github.event_path }}
+  report_test_results:
+    name: Report test results
+    uses: ./.github/workflows/report_test_results.yml
+    needs: [run_unit_tests]
+    if: always()
+    permissions:
+      checks: write
+      pull-requests: write
