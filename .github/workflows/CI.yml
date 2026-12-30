@@ -12,12 +12,6 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build
-    uses: ./.github/workflows/build.yml
-  check_docs:
-    name: Check docs
-    uses: ./.github/workflows/check_docs.yml
   check_workflows:
     name: Check workflows
     uses: ./.github/workflows/check_workflows.yml
@@ -25,27 +19,53 @@ jobs:
       actions: read
       contents: read
       security-events: write
-  checks_succeeded:
-    name: Checks succeeded
-    needs: [build, check_docs, check_workflows]
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - run: exit 0
+
+  get_package_names:
+    name: Get package names
+    uses: ./.github/workflows/get_package_names.yml
+
+  build:
+    name: Build ${{ matrix.package-name }}
+    needs: get_package_names
+    strategy:
+      matrix:
+        package-name: ${{ fromJson(needs.get_package_names.outputs.package-names) }}
+    uses: ./.github/workflows/build.yml
+    with:
+      package-name: ${{ matrix.package-name }}
+
+  check_docs:
+    name: Check docs ${{ matrix.package-name }}
+    needs: get_package_names
+    strategy:
+      matrix:
+        package-name: ${{ fromJson(needs.get_package_names.outputs.package-names) }}
+    uses: ./.github/workflows/check_docs.yml
+    with:
+      package-name: ${{ matrix.package-name }}
+
   run_unit_tests:
-    name: Run unit tests
+    name: Run unit tests ${{ matrix.package-name }}
+    needs: get_package_names
+    strategy:
+      matrix:
+        package-name: ${{ fromJson(needs.get_package_names.outputs.package-names) }}
     uses: ./.github/workflows/run_unit_tests.yml
-    needs: [checks_succeeded]
+    with:
+      package-name: ${{ matrix.package-name }}
+
   # run_system_tests:
   #   name: Run system tests
   #   uses: ./.github/workflows/run_system_tests.yml
   #   needs: [build, run_unit_tests]
-  report_test_results:
-    name: Report test results
-    uses: ./.github/workflows/report_test_results.yml
-    needs: [run_unit_tests]
-    if: always()
-    permissions:
-      contents: read
-      checks: write
-      pull-requests: write
+
+  upload_event_file:
+    name: Upload event file
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Upload event file
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: event_file
+          path: ${{ github.event_path }}

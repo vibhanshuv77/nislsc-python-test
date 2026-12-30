@@ -37,9 +37,13 @@ jobs:
   check_nislsc:
     name: Check nislsc
     uses: ./.github/workflows/build.yml
+    with:
+      package-name: nislsc
   check_docs:
     name: Check docs
     uses: ./.github/workflows/check_docs.yml
+    with:
+      package-name: nislsc
   build_nislsc:
     name: Build nislsc
     runs-on: ubuntu-latest

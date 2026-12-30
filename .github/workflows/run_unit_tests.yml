@@ -2,23 +2,46 @@ name: Run unit tests
 
 on:
   workflow_call:
+    inputs:
+      package-name:
+        description: 'The name of the package folder to test.'
+        default: ''
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      package-name:
+        description: 'The name of the package folder to test.'
+        default: ''
+        required: true
+        type: string
 
 permissions:
-   contents: read
-   
+  contents: read
+
 jobs:
+  get_package_info:
+    name: Get package info - ${{ inputs.package-name }}
+    uses: ./.github/workflows/get_package_info.yml
+    with:
+      package-name: ${{ inputs.package-name }}
+
   run_unit_tests:
-    name: Run unit tests
+    name: Run unit tests - ${{ inputs.package-name }} (${{ matrix.python-version }} - ${{ matrix.os }})
     runs-on:
       - ${{ matrix.os }}
+    needs: get_package_info
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath }}
+    env:
+      PYTHON_VERSION: ${{ startsWith(matrix.python-version, 'pypy') && matrix.python-version || format('py{0}', matrix.python-version) }}
     strategy:
+      # Fail-fast skews the pass/fail ratio and seems to make pytest produce incomplete JUnit XML results.
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         python-version: [3.11, 3.12, 3.13, 3.14, pypy3.12]
-      # Fail-fast skews the pass/fail ratio and seems to make pytest produce
-      # incomplete JUnit XML results.
-      fail-fast: false
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,18 +54,19 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Set up Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-      - name: Cache virtualenv (with test dependencies)
+      - name: Cache ${{ inputs.package-name }} virtualenv (with test dependencies)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .venv
-          key: nislsc-${{ runner.os }}-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
+          path: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath == '.' && '.venv' || format('{0}/.venv', needs.get_package_info.outputs.package-basepath) }}
+          key: ${{ inputs.package-name }}-${{ runner.os }}-${{ env.PYTHON_VERSION }}-${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/poetry.lock') }}
       - name: Install test dependencies
         run: poetry install --only main,test
       - name: Run unit tests
-        run: poetry run pytest -v --cov=generated/nislsc --junitxml=test_results/unit-${{ matrix.os }}-py${{ matrix.python-version }}.xml tests/unit
+        run: poetry run pytest -v --cov=generated/nislsc --junitxml=test_results/${{ inputs.package-name }}-unit-${{ matrix.os }}-${{ env.PYTHON_VERSION }}.xml tests/unit
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: test_results_unit_${{ matrix.os }}_py${{ matrix.python-version }}
-          path: test_results/*.xml
         if: always()
+        with:
+          name: test_results_unit_${{ inputs.package-name }}_${{ matrix.os }}_${{ env.PYTHON_VERSION }}
+          path: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath == '.' && 'test_results/*.xml' || format('{0}/test_results/*.xml', needs.get_package_info.outputs.package-basepath) }}
+          if-no-files-found: warn

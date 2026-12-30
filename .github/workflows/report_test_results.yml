@@ -1,31 +1,65 @@
 name: Report test results
 
-on:
-  workflow_call:
-  workflow_dispatch:
+# Runs in the base repo's context with a write token, so it can post PR
+# comments and check runs even for PRs opened from forks.
+# SECURITY: never check out or execute PR code in this workflow.
+on: # zizmor: ignore[dangerous-triggers] -- no checkout; artifacts treated as data only
+  workflow_run:
+    workflows: ["PR"]
+    types: [completed]
+
+permissions: {}
 
 jobs:
   report_test_results:
     name: Report test results
     runs-on: ubuntu-latest
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     permissions:
-      contents: read
-      checks: write
-      pull-requests: write
+      checks: write # needed to push the aggregated report
+      pull-requests: write # needed to post the report to the PR
+      actions: read
     steps:
-      - name: Check out repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Download test results
+      - name: Download event file
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: test_results
+          name: event_file
+          path: artifacts/event_file
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Download test results
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts/test_results
           pattern: test_results_*
           merge-multiple: true
-      - name: List downloaded files
-        run: ls -lR
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Check downloaded artifacts
+        id: check_artifacts
+        shell: bash
+        run: |
+          if [ -d artifacts ]; then
+            ls -lR artifacts
+          else
+            echo "No artifacts directory found."
+          fi
+
+          if [ -f artifacts/event_file/event.json ] && compgen -G "artifacts/test_results/*.xml" > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Missing event_file or test_results XML; skipping publish."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish test results
+        if: steps.check_artifacts.outputs.ready == 'true'
         uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
         with:
-          files: "test_results/*.xml"
+          commit: ${{ github.event.workflow_run.head_sha }}
+          event_file: artifacts/event_file/event.json
+          event_name: ${{ github.event.workflow_run.event }}
+          files: "artifacts/test_results/*.xml"
+          check_name: "Report-Test-Results"
+          comment_mode: ${{ github.event.workflow_run.event == 'pull_request' && 'always' || 'off' }}

@@ -8,6 +8,8 @@ on:
   workflow_call:
   workflow_dispatch:
 
+permissions: {}
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -19,6 +21,4 @@ jobs:
     permissions:
       actions: read
       contents: read
-      checks: write
-      pull-requests: write
       security-events: write
