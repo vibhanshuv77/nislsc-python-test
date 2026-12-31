@@ -2,15 +2,39 @@ name: Check docs
 
 on:
   workflow_call:
+    inputs:
+      package-name:
+        description: 'The name of the package folder to test.'
+        default: ''
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      package-name:
+        description: 'The name of the package folder to test.'
+        default: ''
+        required: true
+        type: string
+
 
 permissions:
-   contents: read
+  contents: read
 
 jobs:
+  get_package_info:
+    name: Get package info - ${{ inputs.package-name }}
+    uses: $/.github/workflows/get_package_info.yml
+    with:
+      package-name: ${{ inputs.package-name }}
+
   check_docs:
     name: Check docs
     runs-on: ubuntu-latest
+    needs: get_package_info
+    if: needs.get_package_info.outputs.should-check-docs == 'true'
+    defaults:
+      run:
+        working-directory: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,14 +50,14 @@ jobs:
       - name: Cache virtualenv (with docs)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: .venv
-          key: nislsc-with-docs-${{ runner.os }}-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('poetry.lock') }}
-      - name: Install nislsc (with docs)
+          path: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath == '.' && '.venv' || format('{0}/.venv', needs.get_package_info.outputs.package-basepath) }}
+          key: ${{ inputs.package-name }}-with-docs-${{ runner.os }}-py${{ steps.setup-python.outputs.python-version }}-${{ hashFiles('**/poetry.lock') }}
+      - name: Install ${{ inputs.package-name }} (with docs)
         run: poetry install -v --only main,docs
       - name: Generate docs
-        run:  poetry run sphinx-build docs docs/_build -b html -W
+        run: poetry run sphinx-build docs docs/_build -b html -W
       - name: Upload docs artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nislsc-docs
-          path: docs/_build/
+          name: ${{ inputs.package-name }}-docs
+          path: ${{ github.workspace }}/${{ needs.get_package_info.outputs.package-basepath == '.' && 'docs/_build/' || format('{0}/docs/_build/', needs.get_package_info.outputs.package-basepath) }}

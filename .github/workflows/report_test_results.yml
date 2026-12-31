@@ -4,28 +4,43 @@ on:
   workflow_call:
   workflow_dispatch:
 
+permissions: {}
+
 jobs:
   report_test_results:
     name: Report test results
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      checks: write
-      pull-requests: write
+      checks: write # needed to push the aggregated report
+      pull-requests: write # needed to post the report to the PR
     steps:
-      - name: Check out repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       - name: Download test results
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          path: test_results
+          path: artifacts/test_results
           pattern: test_results_*
           merge-multiple: true
-      - name: List downloaded files
-        run: ls -lR
+      - name: Check downloaded artifacts
+        id: check_artifacts
+        shell: bash
+        run: |
+          if [ -d artifacts ]; then
+            ls -lR artifacts
+          else
+            echo "No artifacts directory found."
+          fi
+
+          if compgen -G "artifacts/test_results/*.xml" > /dev/null; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Missing test_results XML; skipping publish."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Publish test results
+        if: steps.check_artifacts.outputs.ready == 'true'
         uses: EnricoMi/publish-unit-test-result-action@da5b7be67623cd59bbbd1a0ce4f022050a55605f # v2.26.0
         with:
-          files: "test_results/*.xml"
+          files: "artifacts/test_results/*.xml"
+          check_name: "Report-Test-Results"
+          comment_mode: ${{ github.event_name == 'pull_request' && 'always' || 'off' }}
