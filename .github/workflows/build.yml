@@ -22,7 +22,7 @@ permissions:
 jobs:
   get_package_info:
     name: Get package info - ${{ inputs.package-name }}
-    uses: ./.github/workflows/get_package_info.yml
+    uses: $/.github/workflows/get_package_info.yml
     with:
       package-name: ${{ inputs.package-name }}
 

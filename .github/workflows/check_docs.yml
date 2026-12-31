@@ -23,7 +23,7 @@ permissions:
 jobs:
   get_package_info:
     name: Get package info - ${{ inputs.package-name }}
-    uses: ./.github/workflows/get_package_info.yml
+    uses: $/.github/workflows/get_package_info.yml
     with:
       package-name: ${{ inputs.package-name }}
 
@@ -43,8 +43,6 @@ jobs:
       - name: Set up Python
         uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
         id: setup-python
-        with:
-          python-version: '3.12'
       - name: Set up Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
       - name: Check for lock changes

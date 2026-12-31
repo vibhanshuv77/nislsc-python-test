@@ -36,14 +36,14 @@ permissions:
 jobs:
   get_package_names:
     name: Get package names
-    uses: ./.github/workflows/get_package_names.yml
+    uses: $/.github/workflows/get_package_names.yml
   check_nislsc:
     name: Check ${{ matrix.package-name }}
     needs: get_package_names
     strategy:
       matrix:
         package-name: ${{ fromJson(needs.get_package_names.outputs.package-names) }}
-    uses: ./.github/workflows/build.yml
+    uses: $/.github/workflows/build.yml
     with:
       package-name: ${{ matrix.package-name }}
   check_docs:
@@ -52,7 +52,7 @@ jobs:
     strategy:
       matrix:
         package-name: ${{ fromJson(needs.get_package_names.outputs.package-names) }}
-    uses: ./.github/workflows/check_docs.yml
+    uses: $/.github/workflows/check_docs.yml
     with:
       package-name: ${{ matrix.package-name }}
   build_nislsc:
