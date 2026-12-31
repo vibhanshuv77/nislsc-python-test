@@ -62,7 +62,11 @@ jobs:
       - name: Install test dependencies
         run: poetry install --only main,test
       - name: Run unit tests
-        run: poetry run pytest -v --cov=generated/nislsc --junitxml=test_results/${{ inputs.package-name }}-unit-${{ matrix.os }}-${{ env.PYTHON_VERSION }}.xml tests/unit
+        shell: bash
+        env:
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          MATRIX_OS: ${{ matrix.os }}
+        run: poetry run pytest -v --cov=generated/nislsc --junitxml="test_results/${PACKAGE_NAME}-unit-${MATRIX_OS}-${PYTHON_VERSION}.xml" tests/unit
       - name: Upload test results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
