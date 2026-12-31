@@ -3,7 +3,7 @@ name = "nislsc"
 description = "NI-SLSC Python API"
 license = "MIT"
 keywords = ["nislsc", "slsc"]
-version = "0.3.0.dev0"
+version = "0.3.0.dev1"
 classifiers = [
   "Development Status :: 1 - Planning",
   "Intended Audience :: Developers",
