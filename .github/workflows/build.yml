@@ -42,8 +42,6 @@ jobs:
       - name: Set up Python
         uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
         id: setup-python
-        with:
-          python-version: '3.12'
       - name: Set up Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
       - name: Check Poetry lock file
