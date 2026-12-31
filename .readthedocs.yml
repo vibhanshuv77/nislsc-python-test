@@ -14,3 +14,4 @@ build:
 
 sphinx:
   configuration: docs/conf.py
+  fail_on_warning: true   # build fails if there is a warning and exits with exit status 1
